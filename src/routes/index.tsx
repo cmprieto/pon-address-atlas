@@ -131,7 +131,7 @@ function Index() {
   return (
     <main className="mx-auto min-h-screen max-w-lg pb-16">
       <header className="bg-hero rounded-b-[2rem] px-6 pb-10 pt-10 text-primary-foreground">
-        <p className="font-mono text-xs uppercase tracking-[0.25em] opacity-80">Digi · FTTH</p>
+        <p className="font-mono text-xs uppercase tracking-[0.25em] opacity-80">FTTH</p>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight">Replanteo AI</h1>
         <p className="mt-2 text-sm opacity-90">Del plano PDF al listado de fincas, en un toque.</p>
       </header>
