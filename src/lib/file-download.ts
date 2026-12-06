@@ -11,15 +11,14 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 export async function deliverFile(blob: Blob, filename: string) {
   const file = new File([blob], filename, { type: blob.type });
-  const touch = window.matchMedia("(pointer: coarse)").matches;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-  if (touch && navigator.canShare?.({ files: [file] })) {
+  if (ios && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: filename });
       return;
     } catch (error) {
       if ((error as DOMException).name === "AbortError") return;
-      throw error;
     }
   }
 
