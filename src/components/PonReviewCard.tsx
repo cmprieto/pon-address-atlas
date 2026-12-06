@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Plus, Trash2 } from "lucide-react";
+import { deliverFile } from "@/lib/file-download";
 import { fillPlantillaPdf } from "@/lib/fill-plantilla";
 import { groupText, type Cto, type Finca, type PonGroup } from "@/lib/replanteo";
 
@@ -26,6 +27,7 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
   const [ctos, setCtos] = useState<Cto[]>(group.ctos);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [prepared, setPrepared] = useState<{ blob: Blob; filename: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,6 +40,8 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
     setFincas(group.fincas);
     setCtos(group.ctos);
     setConfirmed(false);
+    setPrepared(null);
+    setError(null);
   }, [group]);
 
   const currentGroup: PonGroup = { pon, poblacion: proyecto, pages: group.pages, fincas, ctos };
@@ -56,8 +60,9 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
     setCtos((prev) => renumber(prev.map((c, i) => (i === idx ? { ...c, numero } : c))));
   }
 
-  async function downloadPdf() {
+  async function preparePdf() {
     setBusy(true);
+    setPrepared(null);
     setError(null);
     try {
       const res = await fetch(templateUrl);
@@ -71,18 +76,20 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
         ctos: renumber(ctos.filter((c) => c.numero.trim())),
       });
       const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
       const safe = (pon || "PON").replace(/[^a-zA-Z0-9_-]+/g, "_");
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Plantilla_${safe}.pdf`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setPrepared({ blob, filename: `Plantilla_${safe}.pdf` });
     } catch {
       setError("No se pudo generar el PDF corporativo");
     } finally {
       setBusy(false);
     }
+  }
+
+  function savePdf() {
+    if (!prepared) return;
+    void deliverFile(prepared.blob, prepared.filename).catch(() => {
+      setError("No se pudo descargar el PDF. Inténtalo de nuevo.");
+    });
   }
 
   const fieldCls = "w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
@@ -196,7 +203,11 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
           type="checkbox"
           checked={confirmed}
           disabled={blocked}
-          onChange={(e) => setConfirmed(e.target.checked)}
+          onChange={(e) => {
+            setConfirmed(e.target.checked);
+            setPrepared(null);
+            setError(null);
+          }}
           className="h-5 w-5 accent-primary"
         />
         <span className="text-sm font-semibold">
@@ -206,15 +217,22 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
       </label>
 
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+      {prepared && <p className="text-center text-xs font-semibold text-muted-foreground">PDF listo. Pulsa «Descargar PDF» para guardarlo en tu móvil.</p>}
 
       <button
         type="button"
         disabled={blocked || !confirmed || busy}
-        onClick={downloadPdf}
+        onClick={prepared ? savePdf : preparePdf}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
       >
         <Download className="h-4 w-4" />
-        {busy ? "Generando PDF…" : total > 1 ? `Rellenar y descargar PDF (${pon || `PON ${index + 1}`})` : "Rellenar y descargar PDF"}
+        {busy
+          ? "Preparando PDF…"
+          : prepared
+            ? "Descargar PDF"
+            : total > 1
+              ? `Preparar PDF (${pon || `PON ${index + 1}`})`
+              : "Preparar PDF"}
       </button>
     </div>
   );
