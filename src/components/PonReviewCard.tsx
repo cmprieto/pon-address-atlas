@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Download, Plus, Trash2 } from "lucide-react";
-import { deliverFile } from "@/lib/file-download";
+import { Check, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { fillPlantillaPdf } from "@/lib/fill-plantilla";
 import { groupText, type Cto, type Finca, type PonGroup } from "@/lib/replanteo";
 
@@ -27,8 +26,26 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
   const [ctos, setCtos] = useState<Cto[]>(group.ctos);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [prepared, setPrepared] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [prepared, setPrepared] = useState<{ url: string; filename: string } | null>(null);
+  const [inFrame, setInFrame] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      setInFrame(window.self !== window.top);
+    } catch {
+      setInFrame(true);
+    }
+  }, []);
+
+  // Free the previous PDF in memory when it is replaced or the card unmounts.
+  useEffect(() => {
+    if (!prepared) return;
+    const url = prepared.url;
+    return () => {
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    };
+  }, [prepared]);
 
   useEffect(() => {
     if (!fecha && defaultDate) setFecha(defaultDate);
@@ -77,19 +94,12 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
       });
       const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
       const safe = (pon || "PON").replace(/[^a-zA-Z0-9_-]+/g, "_");
-      setPrepared({ blob, filename: `Plantilla_${safe}.pdf` });
+      setPrepared({ url: URL.createObjectURL(blob), filename: `Plantilla_${safe}.pdf` });
     } catch {
       setError("No se pudo generar el PDF corporativo");
     } finally {
       setBusy(false);
     }
-  }
-
-  function savePdf() {
-    if (!prepared) return;
-    void deliverFile(prepared.blob, prepared.filename).catch(() => {
-      setError("No se pudo descargar el PDF. Inténtalo de nuevo.");
-    });
   }
 
   const fieldCls = "w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm uppercase outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
@@ -217,23 +227,43 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
       </label>
 
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
-      {prepared && <p className="text-center text-xs font-semibold text-muted-foreground">PDF listo. Pulsa «Descargar PDF» para guardarlo en tu móvil.</p>}
-
-      <button
-        type="button"
-        disabled={blocked || !confirmed || busy}
-        onClick={prepared ? savePdf : preparePdf}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
-      >
-        <Download className="h-4 w-4" />
-        {busy
-          ? "Preparando PDF…"
-          : prepared
-            ? "Descargar PDF"
-            : total > 1
-              ? `Preparar PDF (${pon || `PON ${index + 1}`})`
-              : "Preparar PDF"}
-      </button>
+      {prepared ? (
+        <div className="space-y-2">
+          <p className="text-center text-xs font-semibold text-muted-foreground">PDF listo. Pulsa «Descargar PDF» para guardarlo en tu móvil.</p>
+          <a
+            href={prepared.url}
+            download={prepared.filename}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground"
+          >
+            <Download className="h-4 w-4" />
+            Descargar PDF
+          </a>
+          <a
+            href={prepared.url}
+            target="_blank"
+            rel="noopener"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Abrir PDF en otra pestaña
+          </a>
+          {inFrame && (
+            <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+              Estás en la vista previa: algunos móviles bloquean aquí las descargas. Si no se guarda, pulsa «Abrir PDF en otra pestaña» o usa la app publicada.
+            </p>
+          )}
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={blocked || !confirmed || busy}
+          onClick={preparePdf}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" />
+          {busy ? "Preparando PDF…" : total > 1 ? `Preparar PDF (${pon || `PON ${index + 1}`})` : "Preparar PDF"}
+        </button>
+      )}
     </div>
   );
 }
