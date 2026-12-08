@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { splitCalle, type Cto, type Finca } from "./replanteo";
+import { CTO_OBSERVACIONES, splitCalle, type Cto, type Finca } from "./replanteo";
 
 export type PlantillaData = {
   proyecto: string;
@@ -84,6 +84,9 @@ export async function fillPlantillaPdf(templateBytes: ArrayBuffer | Uint8Array, 
       const baseline = 95.81 + i * ROW_H + 13.5;
       drawFit(page, font, String(c.id), 29.5, baseline, 21, 8.5, true);
       drawFit(page, font, c.numero, 56.5, baseline, 108, 8.5);
+      drawFit(page, font, c.tipo ?? "", 172, baseline, 188, 8.5);
+      drawFit(page, font, c.ubicacion ?? "", 368.3, baseline, 187, 8.5);
+      drawFit(page, font, CTO_OBSERVACIONES, 563.2, baseline, 247, 8.5);
     });
   }
 

@@ -1,6 +1,8 @@
 export type Finca = { tipoVia?: string; nombreVia?: string; calle: string; numero: string };
-export type Cto = { id: number; numero: string };
-export type PageResult = { page: number; pon: string; poblacion: string; fincas: Finca[]; ctos?: string[] };
+export type Cto = { id: number; numero: string; tipo?: string; ubicacion?: string };
+export type ExtractedCto = string | { numero: string; tipo?: string; ubicacion?: string };
+export const CTO_OBSERVACIONES = "con-sin riesgo de altura // sin verificar";
+export type PageResult = { page: number; pon: string; poblacion: string; fincas: Finca[]; ctos?: ExtractedCto[] };
 export type Conflict = { key: string; calle: string; numero: string; pages: number[]; pons: string[] };
 export type PonGroup = { pon: string; poblacion: string; pages: number[]; fincas: Finca[]; ctos: Cto[] };
 
@@ -34,16 +36,27 @@ export const fincaKey = (f: Finca) => `${norm(f.calle || [f.tipoVia, f.nombreVia
 export const ponKey = (pon: string) =>
   norm(pon.replace(/\(?\s*hoja\s*\d+\s*(de|\/)\s*\d+\s*\)?/gi, "")).replace(/[\s\-_.]+$/, "") || "SIN PON";
 
-export function assignCtoIds(rawCtos: string[]): Cto[] {
-  const seen = new Set<string>();
+export function assignCtoIds(rawCtos: ExtractedCto[]): Cto[] {
+  const seen = new Map<string, Cto>();
   const out: Cto[] = [];
   for (const raw of rawCtos) {
-    const clean = raw.trim().replace(/\s+/g, " ");
+    const fields = typeof raw === "string" ? { numero: raw } : raw;
+    const clean = fields.numero.trim().replace(/\s+/g, " ");
     if (!clean) continue;
     const k = norm(clean);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push({ id: out.length + 1, numero: clean });
+    const existing = seen.get(k);
+    if (existing) {
+      if (!existing.tipo && fields.tipo?.trim()) existing.tipo = fields.tipo.trim();
+      if (!existing.ubicacion && fields.ubicacion?.trim()) existing.ubicacion = fields.ubicacion.trim();
+      continue;
+    }
+    const cto: Cto = {
+      id: out.length + 1, numero: clean,
+      ...(fields.tipo?.trim() ? { tipo: fields.tipo.trim() } : {}),
+      ...(fields.ubicacion?.trim() ? { ubicacion: fields.ubicacion.trim() } : {}),
+    };
+    seen.set(k, cto);
+    out.push(cto);
   }
   return out;
 }
@@ -68,7 +81,7 @@ export function findConflicts(results: PageResult[]): Conflict[] {
 /** Una lista por PON. Si una finca ya salió en otra página, solo se añade si decisions[key] === true. */
 export function buildGroups(results: PageResult[], decisions: Record<string, boolean>): PonGroup[] {
   const firstPage = new Map<string, number>();
-  const groups = new Map<string, { pon: string; poblacion: string; pages: number[]; fincas: Finca[]; rawCtos: string[] }>();
+  const groups = new Map<string, { pon: string; poblacion: string; pages: number[]; fincas: Finca[]; rawCtos: ExtractedCto[] }>();
   for (const r of [...results].sort((a, b) => a.page - b.page)) {
     const p = ponKey(r.pon);
     const g = groups.get(p) ?? { pon: p, poblacion: "", pages: [], fincas: [], rawCtos: [] };
@@ -110,7 +123,7 @@ export const groupText = (g: PonGroup) => {
     ...g.fincas.map((f) => `${f.calle || [f.tipoVia, f.nombreVia].filter(Boolean).join(" ")} ${f.numero}`.trim()),
   ];
   if (g.ctos.length > 0) {
-    lines.push("", "CTO:", ...g.ctos.map((c) => `${c.id} - ${c.numero}`));
+    lines.push("", "CTO:", ...g.ctos.map((c) => [ `${c.id} - ${c.numero}`, c.tipo, c.ubicacion ].filter(Boolean).join(" · ")));
   }
   return lines.join("\n");
 };

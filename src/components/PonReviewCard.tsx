@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { fillPlantillaPdf } from "@/lib/fill-plantilla";
-import { groupText, type Cto, type Finca, type PonGroup } from "@/lib/replanteo";
+import { CTO_OBSERVACIONES, groupText, type Cto, type Finca, type PonGroup } from "@/lib/replanteo";
 
 type Props = {
   group: PonGroup;
@@ -16,7 +17,7 @@ type Props = {
   onCopy: (text: string) => void;
 };
 
-const renumber = (list: Cto[]): Cto[] => list.map((c, i) => ({ id: i + 1, numero: c.numero }));
+const renumber = (list: Cto[]): Cto[] => list.map((c, i) => ({ ...c, id: i + 1 }));
 
 export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTecnicoChange, blocked, templateUrl, copied, onCopy }: Props) {
   const [proyecto, setProyecto] = useState(group.poblacion);
@@ -73,8 +74,8 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
     );
   }
 
-  function updateCto(idx: number, numero: string) {
-    setCtos((prev) => renumber(prev.map((c, i) => (i === idx ? { ...c, numero } : c))));
+  function updateCto(idx: number, patch: Partial<Cto>) {
+    setCtos((prev) => renumber(prev.map((c, i) => (i === idx ? { ...c, ...patch } : c))));
   }
 
   async function preparePdf() {
@@ -194,14 +195,28 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
         ) : (
           <div className="space-y-1.5">
             {ctos.map((c, i) => (
-              <div key={i} className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-1.5">
+              <div key={i} className="space-y-2 border-b border-border pb-3 last:border-0">
+                <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-1.5">
                 <span className="flex h-9 items-center justify-center rounded-lg bg-muted font-mono text-xs font-bold">{c.id}</span>
-                <input aria-label={`Nº CTO ${c.id}`} value={c.numero} disabled={confirmed} placeholder="Nº CTO" onChange={(e) => updateCto(i, e.target.value)} className={`${fieldCls} font-mono`} />
+                <input aria-label={`Nº CTO ${c.id}`} value={c.numero} disabled={confirmed} placeholder="Nº CTO" onChange={(e) => updateCto(i, { numero: e.target.value })} className={`${fieldCls} font-mono`} />
                 {!confirmed && (
-                  <button type="button" aria-label={`Eliminar CTO ${c.id}`} onClick={() => setCtos((prev) => renumber(prev.filter((_, idx) => idx !== i)))} className="rounded-lg p-2 text-muted-foreground hover:text-destructive">
+                  <Button variant="ghost" size="icon" type="button" aria-label={`Eliminar CTO ${c.id}`} onClick={() => setCtos((prev) => renumber(prev.filter((_, idx) => idx !== i)))} className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </Button>
                 )}
+                </div>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Tipo CTO</span>
+                  <input aria-label={`Tipo CTO ${c.id}`} value={c.tipo ?? ""} disabled={confirmed} onChange={(e) => updateCto(i, { tipo: e.target.value })} className={fieldCls} />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Ubicación</span>
+                  <input aria-label={`Ubicación CTO ${c.id}`} value={c.ubicacion ?? ""} disabled={confirmed} onChange={(e) => updateCto(i, { ubicacion: e.target.value })} className={fieldCls} />
+                </label>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">Observaciones</span>
+                  <p className="text-xs uppercase text-foreground">{CTO_OBSERVACIONES}</p>
+                </div>
               </div>
             ))}
           </div>

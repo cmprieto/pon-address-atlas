@@ -7,8 +7,8 @@ Extrae:
 - "pon": el nombre/código del PON de la cabecera o cajetín, SIN el texto "hoja X de Y".
 - "poblacion": la población/municipio de la cabecera.
 - "fincas": TODAS las fincas marcadas en el plano, cada una con "tipoVia" (tipo de vía como CALLE, AVDA, PLAZA, PASEO, etc., o vacío si no aparece), "nombreVia" (nombre de la calle sin el tipo de vía), "calle" (tipo de vía + nombre de la calle) y "numero" (número de portal/finca). Si la misma calle y número aparece varias veces en este plano, inclúyela tantas veces como aparezca.
-- "ctos": TODOS los números/códigos de CTO que aparezcan marcados en el plano, en orden de lectura (ej. ["CTO-01","CTO-02"] o el código/número exacto del plano).
-Responde SOLO con JSON: {"pon":"","poblacion":"","fincas":[{"tipoVia":"","nombreVia":"","calle":"","numero":""}],"ctos":[""]}`;
+- "ctos": TODAS las CTO marcadas en el plano en orden de lectura, cada una con "numero" (código/número exacto del plano), "tipo" (tipo de CTO indicado en la etiqueta o leyenda) y "ubicacion" (dirección donde está instalada: tipo de vía, nombre y número de portal si aparecen). Asocia la dirección a la CTO concreta, no a una finca cercana sin evidencia. Si el tipo o la dirección no se pueden determinar, deja ese campo vacío; no inventes datos.
+Responde SOLO con JSON: {"pon":"","poblacion":"","fincas":[{"tipoVia":"","nombreVia":"","calle":"","numero":""}],"ctos":[{"numero":"","tipo":"","ubicacion":""}]}`;
 
 const Out = z.object({
   pon: z.string().catch(""),
@@ -23,7 +23,14 @@ const Out = z.object({
       }),
     )
     .catch([]),
-  ctos: z.array(z.coerce.string()).catch([]),
+  ctos: z.array(z.union([
+    z.string(),
+    z.object({
+      numero: z.coerce.string(),
+      tipo: z.coerce.string().catch(""),
+      ubicacion: z.coerce.string().catch(""),
+    }),
+  ])).catch([]),
 });
 
 export const extractPage = createServerFn({ method: "POST" })

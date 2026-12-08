@@ -7,6 +7,16 @@ const res: PageResult[] = [
 ];
 
 describe("replanteo", () => {
+  it("conserva tipo y ubicación de cada CTO al agrupar hojas del mismo PON", () => {
+    const groups = buildGroups([
+      { page: 1, pon: "P1", poblacion: "X", fincas: [], ctos: [{ numero: "CTO-10", tipo: "FACHADA", ubicacion: "" }] },
+      { page: 2, pon: "P1", poblacion: "X", fincas: [], ctos: [{ numero: "cto-10", ubicacion: "CALLE MAYOR 3" }, { numero: "CTO-11", tipo: "POSTE", ubicacion: "CALLE SOL 5" }] },
+    ], {});
+    expect(groups[0]?.ctos).toEqual([
+      { id: 1, numero: "CTO-10", tipo: "FACHADA", ubicacion: "CALLE MAYOR 3" },
+      { id: 2, numero: "CTO-11", tipo: "POSTE", ubicacion: "CALLE SOL 5" },
+    ]);
+  });
   it("mantiene repetidas en el mismo plano", () => {
     expect(buildList([res[0]!], {}).length).toBe(2);
   });
