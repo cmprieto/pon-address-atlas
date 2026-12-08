@@ -4,3 +4,8 @@
 - [x] Crear una hoja 1 adicional por cada 17 direcciones del mismo PON.
 - [x] Crear una hoja 2 adicional por cada 9 CTO del mismo PON.
 - [x] Verificar los límites, el orden y la numeración con pruebas automatizadas y la plantilla real.
+
+# Orden horario
+- [ ] Extraer la posición de cada finca y ordenar las direcciones en sentido horario desde la parte superior.
+- [ ] Conservar ese orden en la revisión y en todas las hojas 1 del PDF.
+- [ ] Probar el recorrido horario y la compatibilidad con resultados sin coordenadas.

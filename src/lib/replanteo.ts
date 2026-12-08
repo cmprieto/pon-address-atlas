@@ -1,4 +1,4 @@
-export type Finca = { tipoVia?: string; nombreVia?: string; calle: string; numero: string };
+export type Finca = { tipoVia?: string; nombreVia?: string; calle: string; numero: string; x?: number; y?: number };
 export type Cto = { id: number; numero: string; tipo?: string; ubicacion?: string };
 export type ExtractedCto = string | { numero: string; tipo?: string; ubicacion?: string };
 export const CTO_OBSERVACIONES = "con-sin riesgo de altura // sin verificar";
@@ -18,17 +18,32 @@ export function splitCalle(calle: string): { tipoVia: string; nombreVia: string 
   return { tipoVia: "", nombreVia: clean };
 }
 
-export function normalizeFinca(f: { tipoVia?: string; nombreVia?: string; calle?: string; numero: string }): Finca {
+type FincaConPosicion = { x?: number | undefined; y?: number | undefined };
+
+/** Orden horario desde las 12, usando coordenadas normalizadas sobre el plano (0-100). */
+export function sortFincasClockwise<T extends FincaConPosicion>(fincas: T[]): T[] {
+  if (!fincas.every((f) => Number.isFinite(f.x) && Number.isFinite(f.y))) return [...fincas];
+  return fincas
+    .map((finca, index) => {
+      const angle = Math.atan2(finca.x! - 50, 50 - finca.y!);
+      return { finca, index, angle: (angle + Math.PI * 2) % (Math.PI * 2) };
+    })
+    .sort((a, b) => a.angle - b.angle || a.index - b.index)
+    .map(({ finca }) => finca);
+}
+
+export function normalizeFinca(f: { tipoVia?: string; nombreVia?: string; calle?: string; numero: string; x?: number | undefined; y?: number | undefined }): Finca {
   const numero = f.numero.trim();
   const rawTipo = (f.tipoVia ?? "").trim();
   const rawNombre = (f.nombreVia ?? "").trim();
+  const posicion = Number.isFinite(f.x) && Number.isFinite(f.y) ? { x: f.x!, y: f.y! } : {};
   if (rawTipo || rawNombre) {
     const calle = [rawTipo, rawNombre].filter(Boolean).join(" ");
-    return { tipoVia: rawTipo, nombreVia: rawNombre, calle, numero };
+    return { tipoVia: rawTipo, nombreVia: rawNombre, calle, numero, ...posicion };
   }
   const rawCalle = (f.calle ?? "").trim();
   const { tipoVia, nombreVia } = splitCalle(rawCalle);
-  return { tipoVia, nombreVia, calle: rawCalle, numero };
+  return { tipoVia, nombreVia, calle: rawCalle, numero, ...posicion };
 }
 
 export const fincaKey = (f: Finca) => `${norm(f.calle || [f.tipoVia, f.nombreVia].filter(Boolean).join(" "))}|${norm(f.numero)}`;
