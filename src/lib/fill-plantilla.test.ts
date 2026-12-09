@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PDFDocument, PDFPage } from "pdf-lib";
 import { fillPlantillaPdf, type PlantillaData } from "./fill-plantilla";
+import { buildGroups } from "./replanteo";
 
 async function createTemplate() {
   const template = await PDFDocument.create();
@@ -76,6 +77,30 @@ describe("paginación de la plantilla corporativa", () => {
       const firstCtoY = draw.mock.calls.find(([text]) => text === "CTO-1")?.[1]?.y;
       expect(draw.mock.calls.find(([text]) => text === "CTO-10")?.[1]?.y).toBe(firstCtoY);
       expect(draw.mock.calls.find(([text]) => text === "CTO-19")?.[1]?.y).toBe(firstCtoY);
+    } finally {
+      draw.mockRestore();
+    }
+  });
+
+  it("escribe las direcciones en sentido horario desde la parte superior", async () => {
+    const draw = vi.spyOn(PDFPage.prototype, "drawText");
+    try {
+      const group = buildGroups([{
+        page: 1,
+        pon: "P1",
+        poblacion: "Getafe",
+        fincas: [
+          { calle: "Oeste", numero: "1", x: 10, y: 50 },
+          { calle: "Sur", numero: "1", x: 50, y: 90 },
+          { calle: "Norte", numero: "1", x: 50, y: 10 },
+          { calle: "Este", numero: "1", x: 90, y: 50 },
+          { calle: "Noreste alto", numero: "1", x: 70, y: 5 },
+        ],
+      }], {})[0]!;
+      await fillPlantillaPdf(await createTemplate(), { ...baseData, fincas: group.fincas });
+
+      const streets = draw.mock.calls.map(([text]) => text).filter((text) => ["NORTE", "ESTE", "SUR", "OESTE", "NORESTE ALTO"].includes(text));
+      expect(streets).toEqual(["NORESTE ALTO", "ESTE", "SUR", "OESTE", "NORTE"]);
     } finally {
       draw.mockRestore();
     }

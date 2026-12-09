@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assignCtoIds, buildGroups, buildList, findConflicts, nextAiRenewalDate, parsePages, ponKey, splitCalle, tomorrowDate, type PageResult } from "./replanteo";
+import { assignCtoIds, buildGroups, buildList, findConflicts, nextAiRenewalDate, parsePages, ponKey, sortFincasClockwise, splitCalle, tomorrowDate, type Finca, type PageResult } from "./replanteo";
 
 const res: PageResult[] = [
   { page: 1, pon: "P1", poblacion: "X", fincas: [{ calle: "Calle Mayor", numero: "3" }, { calle: "Calle Mayor", numero: "3" }] },
@@ -7,6 +7,35 @@ const res: PageResult[] = [
 ];
 
 describe("replanteo", () => {
+  it("ordena las fincas en sentido horario desde la parte superior sin alterar la entrada", () => {
+    const fincas: Finca[] = [
+      { calle: "Oeste", numero: "1", x: 10, y: 50 },
+      { calle: "Sur", numero: "1", x: 50, y: 90 },
+      { calle: "Norte", numero: "1", x: 50, y: 10 },
+      { calle: "Este", numero: "1", x: 90, y: 50 },
+      { calle: "Noreste alto", numero: "1", x: 70, y: 5 },
+    ];
+    expect(sortFincasClockwise(fincas).map((f) => f.calle)).toEqual(["Noreste alto", "Este", "Sur", "Oeste", "Norte"]);
+    expect(fincas.map((f) => f.calle)).toEqual(["Oeste", "Sur", "Norte", "Este", "Noreste alto"]);
+  });
+
+  it("conserva el orden recibido cuando falta la posición de alguna finca", () => {
+    const fincas: Finca[] = [
+      { calle: "Primera", numero: "1" },
+      { calle: "Segunda", numero: "2", x: 90, y: 50 },
+      { calle: "Tercera", numero: "3", x: 50, y: 90 },
+    ];
+    expect(sortFincasClockwise(fincas)).toEqual(fincas);
+  });
+
+  it("ordena cada hoja en sentido horario antes de unir las hojas del mismo PON", () => {
+    const pages: PageResult[] = [
+      { page: 2, pon: "P1 Hoja 2 de 2", poblacion: "X", fincas: [{ calle: "Hoja 2 Oeste", numero: "1", x: 10, y: 50 }, { calle: "Hoja 2 Norte", numero: "1", x: 50, y: 10 }] },
+      { page: 1, pon: "P1 Hoja 1 de 2", poblacion: "X", fincas: [{ calle: "Hoja 1 Sur", numero: "1", x: 50, y: 90 }, { calle: "Hoja 1 Norte", numero: "1", x: 50, y: 10 }] },
+    ];
+    expect(buildGroups(pages, {})[0]?.fincas.map((f) => f.calle)).toEqual(["Hoja 1 Norte", "Hoja 1 Sur", "Hoja 2 Norte", "Hoja 2 Oeste"]);
+  });
+
   it("conserva tipo y ubicación de cada CTO al agrupar hojas del mismo PON", () => {
     const groups = buildGroups([
       { page: 1, pon: "P1", poblacion: "X", fincas: [], ctos: [{ numero: "CTO-10", tipo: "FACHADA", ubicacion: "" }] },

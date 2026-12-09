@@ -22,21 +22,30 @@ type FincaConPosicion = { x?: number | undefined; y?: number | undefined };
 
 /** Orden horario desde las 12, usando coordenadas normalizadas sobre el plano (0-100). */
 export function sortFincasClockwise<T extends FincaConPosicion>(fincas: T[]): T[] {
-  if (!fincas.every((f) => Number.isFinite(f.x) && Number.isFinite(f.y))) return [...fincas];
-  return fincas
+  if (fincas.length < 2) return [...fincas];
+  const hasAllPositions = fincas.every((f) =>
+    typeof f.x === "number" && Number.isFinite(f.x) && typeof f.y === "number" && Number.isFinite(f.y),
+  );
+  if (!hasAllPositions) return [...fincas];
+  const sorted = fincas
     .map((finca, index) => {
-      const angle = Math.atan2(finca.x! - 50, 50 - finca.y!);
+      const angle = Math.atan2((finca.x ?? 50) - 50, 50 - (finca.y ?? 50));
       return { finca, index, angle: (angle + Math.PI * 2) % (Math.PI * 2) };
     })
-    .sort((a, b) => a.angle - b.angle || a.index - b.index)
-    .map(({ finca }) => finca);
+    .sort((a, b) => a.angle - b.angle || a.index - b.index);
+  const start = sorted.reduce((best, item, index) =>
+    (item.finca.y ?? 50) < (sorted[best]?.finca.y ?? 50) ? index : best, 0,
+  );
+  return [...sorted.slice(start), ...sorted.slice(0, start)].map(({ finca }) => finca);
 }
 
 export function normalizeFinca(f: { tipoVia?: string; nombreVia?: string; calle?: string; numero: string; x?: number | undefined; y?: number | undefined }): Finca {
   const numero = f.numero.trim();
   const rawTipo = (f.tipoVia ?? "").trim();
   const rawNombre = (f.nombreVia ?? "").trim();
-  const posicion = Number.isFinite(f.x) && Number.isFinite(f.y) ? { x: f.x!, y: f.y! } : {};
+  const x = typeof f.x === "number" && Number.isFinite(f.x) ? f.x : undefined;
+  const y = typeof f.y === "number" && Number.isFinite(f.y) ? f.y : undefined;
+  const posicion = x !== undefined && y !== undefined ? { x, y } : {};
   if (rawTipo || rawNombre) {
     const calle = [rawTipo, rawNombre].filter(Boolean).join(" ");
     return { tipoVia: rawTipo, nombreVia: rawNombre, calle, numero, ...posicion };
@@ -102,7 +111,7 @@ export function buildGroups(results: PageResult[], decisions: Record<string, boo
     const g = groups.get(p) ?? { pon: p, poblacion: "", pages: [], fincas: [], rawCtos: [] };
     g.pages.push(r.page);
     if (!g.poblacion && r.poblacion) g.poblacion = r.poblacion;
-    for (const f of r.fincas) {
+    for (const f of sortFincasClockwise(r.fincas)) {
       const nf = normalizeFinca(f);
       const k = fincaKey(nf);
       const first = firstPage.get(k);

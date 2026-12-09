@@ -6,6 +6,6 @@
 - [x] Verificar los límites, el orden y la numeración con pruebas automatizadas y la plantilla real.
 
 # Orden horario
-- [ ] Extraer la posición de cada finca y ordenar las direcciones en sentido horario desde la parte superior.
-- [ ] Conservar ese orden en la revisión y en todas las hojas 1 del PDF.
-- [ ] Probar el recorrido horario y la compatibilidad con resultados sin coordenadas.
+- [x] Extraer la posición de cada finca y ordenar las direcciones en sentido horario desde la parte superior.
+- [x] Conservar ese orden en la revisión y en todas las hojas 1 del PDF.
+- [x] Probar el recorrido horario y la compatibilidad con resultados sin coordenadas.
