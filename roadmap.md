@@ -9,3 +9,9 @@
 - [x] Extraer la posición de cada finca y ordenar las direcciones en sentido horario desde la parte superior.
 - [x] Conservar ese orden en la revisión y en todas las hojas 1 del PDF.
 - [x] Probar el recorrido horario y la compatibilidad con resultados sin coordenadas.
+
+# Guardado en la vista previa de Lovable
+- [x] Añadir guardado o uso compartido del archivo preparado sin esperas tras pulsar.
+- [x] Mostrar el PDF dentro de la app cuando la vista previa bloquee pestañas o guardado.
+- [x] Verificar descarga y visualización en móvil, incluyendo alternativas al bloqueo de pestañas y compartir.
+- [ ] Comprobar el guardado en el Android del usuario fuera de Lovable: requiere publicar y abrir directamente en Chrome.

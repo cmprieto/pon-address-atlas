@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Check, Download, ExternalLink, Eye, Plus, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfPreview } from "@/components/PdfPreview";
 import { fillPlantillaPdf } from "@/lib/fill-plantilla";
 import { CTO_OBSERVACIONES, groupText, type Cto, type Finca, type PonGroup } from "@/lib/replanteo";
 
@@ -27,7 +28,9 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
   const [ctos, setCtos] = useState<Cto[]>(group.ctos);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [prepared, setPrepared] = useState<{ url: string; filename: string } | null>(null);
+  const [prepared, setPrepared] = useState<{ url: string; filename: string; file: File } | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [inFrame, setInFrame] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +62,7 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
     setCtos(group.ctos);
     setConfirmed(false);
     setPrepared(null);
+    setShowPreview(false);
     setError(null);
   }, [group]);
 
@@ -81,6 +85,7 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
   async function preparePdf() {
     setBusy(true);
     setPrepared(null);
+    setShowPreview(false);
     setError(null);
     try {
       const res = await fetch(templateUrl);
@@ -95,11 +100,46 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
       });
       const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
       const safe = (pon || "PON").replace(/[^a-zA-Z0-9_-]+/g, "_");
-      setPrepared({ url: URL.createObjectURL(blob), filename: `Plantilla_${safe}.pdf` });
+      const filename = `Plantilla_${safe}.pdf`;
+      setPrepared({ url: URL.createObjectURL(blob), filename, file: new File([blob], filename, { type: "application/pdf" }) });
     } catch {
       setError("No se pudo generar el PDF corporativo");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function sharePdf() {
+    if (!prepared || sharing) return;
+    setError(null);
+    try {
+      if (!navigator.share || !navigator.canShare?.({ files: [prepared.file] })) {
+        setShowPreview(true);
+        setError("Este navegador no permite compartir archivos. Usa Descargar PDF o abre la app fuera de la vista previa de Lovable.");
+        return;
+      }
+      // Call immediately during the tap: awaiting generation/fetch here loses mobile user activation.
+      const result = navigator.share({ files: [prepared.file], title: prepared.filename });
+      setSharing(true);
+      await result;
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
+        setShowPreview(true);
+        setError("La vista previa o el navegador ha bloqueado el guardado. Puedes ver el PDF aquí; para guardarlo, abre la app publicada directamente en Chrome.");
+      }
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  function openPdf() {
+    if (!prepared) return;
+    setError(null);
+    const tab = window.open(prepared.url, "_blank");
+    if (tab) tab.opener = null;
+    else {
+      setShowPreview(true);
+      setError("Se ha bloqueado la nueva pestaña. El PDF se muestra debajo.");
     }
   }
 
@@ -231,6 +271,7 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
           onChange={(e) => {
             setConfirmed(e.target.checked);
             setPrepared(null);
+            setShowPreview(false);
             setError(null);
           }}
           className="h-5 w-5 accent-primary"
@@ -241,43 +282,46 @@ export function PonReviewCard({ group, index, total, defaultDate, tecnico, onTec
         {confirmed && <Check className="ml-auto h-4 w-4 text-primary" />}
       </label>
 
-      {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs font-semibold text-destructive">{error}</p>}
       {prepared ? (
         <div className="space-y-2">
-          <p className="text-center text-xs font-semibold text-muted-foreground">PDF listo. Pulsa «Descargar PDF» para guardarlo en tu móvil.</p>
+          <Button type="button" onClick={sharePdf} disabled={sharing} className="h-auto w-full whitespace-normal py-3.5 font-bold">
+            <Share2 className="h-4 w-4" />
+            {sharing ? "Abriendo opciones…" : "Guardar o compartir PDF"}
+          </Button>
+          <Button asChild variant="secondary" className="h-auto w-full whitespace-normal py-3.5 font-bold">
           <a
             href={prepared.url}
             download={prepared.filename}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground"
           >
             <Download className="h-4 w-4" />
             Descargar PDF
           </a>
-          <a
-            href={prepared.url}
-            target="_blank"
-            rel="noopener"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary py-3 text-sm font-bold text-secondary-foreground"
-          >
+          </Button>
+          <Button type="button" variant="secondary" onClick={openPdf} className="h-auto w-full whitespace-normal py-3 font-bold">
             <ExternalLink className="h-4 w-4" />
             Abrir PDF en otra pestaña
-          </a>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setShowPreview((value) => !value)} className="h-auto w-full py-3 font-bold" aria-expanded={showPreview}>
+            <Eye className="h-4 w-4" />{showPreview ? "Ocultar PDF" : "Ver PDF aquí"}
+          </Button>
           {inFrame && (
             <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-              Estás en la vista previa: algunos móviles bloquean aquí las descargas. Si no se guarda, pulsa «Abrir PDF en otra pestaña» o usa la app publicada.
+              La vista previa de Lovable puede bloquear descargas, compartir y nuevas pestañas. «Ver PDF aquí» permite revisarlo sin salir. Para guardarlo en Android, abre la app publicada directamente en Chrome.
             </p>
           )}
+          {showPreview && <PdfPreview file={prepared.file} />}
         </div>
       ) : (
-        <button
+        <Button
           type="button"
           disabled={blocked || !confirmed || busy}
           onClick={preparePdf}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          className="h-auto w-full whitespace-normal py-3.5 font-bold"
         >
           <Download className="h-4 w-4" />
           {busy ? "Preparando PDF…" : total > 1 ? `Preparar PDF (${pon || `PON ${index + 1}`})` : "Preparar PDF"}
-        </button>
+        </Button>
       )}
     </div>
   );
